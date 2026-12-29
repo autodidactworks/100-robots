@@ -34,11 +34,13 @@ export async function loadSim(wasm, meshes) {
 
 export class Sim {
   constructor(mj, meshes) {
-    const files = new mj.MjVFS()
-    for (const name in meshes) files.addBuffer(name, meshes[name])
     this.mj = mj
-    this.model = mj.MjModel.from_xml_string(worldXml, files)
-    files.delete()
+    // Through the in-memory disk: MuJoCo's own addBuffer copies byte by byte, which took most of the start-up time.
+    const none = new mj.MjVFS()
+    for (const name in meshes) mj.FS.writeFile(name, new Uint8Array(meshes[name]))
+    this.model = mj.MjModel.from_xml_string(worldXml, none)
+    for (const name in meshes) mj.FS.unlink(name)
+    none.delete()
     this.data = new mj.MjData(this.model)
     this.plan = new mj.MjData(this.model)
     this.jacp = new mj.DoubleBuffer(3 * this.model.nv)
