@@ -47,6 +47,7 @@ There is nothing to install and no build step. `docs/` is the whole page.
 | `docs/diagnose.js` | the cause of each failure, from the recording |
 | `docs/sandbox.html`, `docs/runner.js` | the sealed box |
 | `docs/stage.js` | the 3D picture |
+| `docs/tape.js`, `docs/tape-*.json` | the recorded run the page opens with; `tests/recording.mjs` checks it against a new run |
 | `docs/prompt.js` | the prompt, and the failure note you paste back |
 | `docs/tests.js` | stress test and statistics |
 | `study/frozen/` | the simulator as it was when the study ran |

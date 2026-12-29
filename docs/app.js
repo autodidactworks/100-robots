@@ -81,14 +81,14 @@ function sandbox(runner, ports) {
 }
 
 const supply = () => Promise.all([
-  bytes('mujoco.wasm', n => { if (!crew.length) status(`Loading the physics, ${(n / 1e6).toFixed(1)} MB`) }).then(b => WebAssembly.compile(b)),
+  bytes('mujoco.wasm', n => { if (!run) status(`Loading the physics, ${(n / 1e6).toFixed(1)} MB`) }).then(b => WebAssembly.compile(b)),
   packed('parts.json'), fetch(file('runner.js')).then(r => r.text()),
 ])
 async function hire(supplies) {
   const cores = navigator.hardwareConcurrency || 4
   const count = Math.max(2, Math.min(phone ? 4 : 8, cores > 4 ? cores - 1 : cores))
   const [wasm, parts, runner] = await supplies
-  status('Building the robots')
+  if (!run) status('Building the robots')
   const channels = Array.from({ length: count }, () => new MessageChannel())
   await sandbox(runner, channels.map(c => c.port2))
   await new Promise((yes, no) => {
@@ -117,7 +117,7 @@ async function hire(supplies) {
 
 function start({ source, by, set = 0, trouble = true, check = false }) {
   problem(); endReel(); choose(null); performance.mark('run')
-  run = { id: ++runs, source, by, set, trouble, check, queue: Array.from({ length: 100 }, (_, i) => i), back: 0, frozen: 0, begun: performance.now(), took: 0 }
+  run = { id: ++runs, source, by, set, trouble, check, queue: Array.from({ length: 100 }, (_, i) => i), back: 0, frozen: 0, begun: performance.now(), took: 0, late: !crew.length }
   rooms = Array(100).fill(null); starts.fill(0); clock = 0; rate = 50
   tidy(); $('stop').hidden = false
   if (stage) stage.order = i => jobOf(i, trouble).place
@@ -125,18 +125,29 @@ function start({ source, by, set = 0, trouble = true, check = false }) {
   crew.forEach(c => c.w.postMessage({ type: 'run', run: run.id }))
   stage?.look('all'); paintMap(); $('skip').hidden = calmEyes; score(); feed()
 }
+/** The page opens with a recording, so there is something to see while the physics loads. Everything below the picture works on it too. */
+let noPhysics = false
+const tape = n => Promise.all([import('./tape.js'), fetch(file(`tape-${n}.json`)).then(r => { if (!r.ok) throw new Error('no recording'); return r.json() })]).then(([m, data]) => m.read(data))
+async function playTape(opening) {
+  const more = opening.then(() => tape(2)); more.catch(() => {})
+  const first = await opening; if (run) return
+  const me = run = { id: ++runs, tape: true, by: EXAMPLES['first-try'].by, source: texts['first-try'], set: 0, trouble: true, queue: [], back: 0, endBy: 12 }
+  const put = list => { for (const r of list) { r.n = r.film.length / 126; r.state = r.ok ? 'ok' : r.said ? 'lied' : 'failed'; rooms[r.room] = r; starts[r.room] = Math.max(clock, r.room * 4); me.back++ } }
+  clock = 0; rate = 50; put(first); tidy(); $('skip').hidden = false; stage?.look('all'); performance.mark('moving'); score()
+  try { const list = await more; if (run === me) { put(list); if (me.skip) toEnd() } } catch { if (run === me) { run = null; rooms = Array(100).fill(null); paintMap(); score(); status(crew.length ? 'Ready' : 'Loading the physics'); $('skip').hidden = true } }
+}
 /** Puts away everything that belongs to a finished run. */
-function tidy() { for (const id of ['next', 'next-note', 'replay', 'why', 'causes', 'sure', 'stress']) $(id).hidden = true }
+function tidy() { for (const id of ['next', 'next-note', 'replay', 'why', 'live', 'causes', 'sure', 'stress']) $(id).hidden = true }
 /** A worker that died (a phone short of memory, say) leaves its room to the others. */
 function dismiss(c) {
   c.w.terminate(); c.gone = true; crew = crew.filter(o => o !== c)
   if (c.busy && run && c.run === run.id) run.queue.unshift(c.room)
-  crew.length ? feed() : (broken({ message: 'The physics stopped. Reload the page to go on.' }), $('run').disabled = $('check').disabled = true)
+  crew.length || run?.tape ? feed() : (broken({ message: 'The physics stopped. Reload the page to go on.' }), $('run').disabled = $('check').disabled = true)
 }
 setInterval(() => { if (!document.hidden) for (const c of crew) if (c.busy && performance.now() - c.since > 60000) dismiss(c) }, 5000)
 function feed() {
   if (!run) return
-  for (const c of crew) if (!c.busy && run.queue.length) { c.busy = true; c.run = run.id; c.room = run.queue.shift(); c.since = performance.now(); c.w.postMessage({ type: 'room', run: run.id, set: run.set, source: run.source, ...jobOf(c.room, run.trouble) }) }
+  for (const c of crew) if (!c.busy && run.queue.length) { if (run.late) { run.late = false; run.begun = performance.now() } c.busy = true; c.run = run.id; c.room = run.queue.shift(); c.since = performance.now(); c.w.postMessage({ type: 'room', run: run.id, set: run.set, source: run.source, ...jobOf(c.room, run.trouble) }) }
 }
 const kind = error => error.replace(/-?\d[\d.]*(?!\d*\))/g, '#').replace(/-?\d[\d.]*\)/g, '#)')
 function arrive(r) { 
@@ -166,10 +177,12 @@ function score() {
   $('said').textContent = said; $('did').textContent = did
   if (!run) return
   const what = run.check ? 'The plain program, no trouble' : run.by || 'Your code'
-  if (ended < 100) return status(`${what}: ${ended} of 100 rooms finished`)
-  status(`${what}. 100 rooms in ${(run.took / 1000).toFixed(1)} seconds`)
+  if (run.late) return status('Loading the physics. Your run starts by itself')
+  if (ended < 100) return status(`${run.tape ? 'Recording: ' : ''}${what}${run.tape ? '.' : ':'} ${ended} of 100 rooms finished`)
+  status(run.tape ? `Recording: ${what}${noPhysics ? '' : crew.length ? '. Your browser can run the same 100 rooms live' : '. The live physics is still loading'}` : `${what}. 100 rooms in ${(run.took / 1000).toFixed(1)} seconds`)
   if (!run.shown) {
     run.shown = true; $('announce').textContent = `${what}: ${said} of 100 say it’s done, ${did} did it.`; $('skip').hidden = true; $('replay').hidden = calmEyes || !stage
+    $('live').hidden = !run.tape
     const bad = 100 - did, errors = {}
     for (const r of rooms) if (r.error) (errors[kind(r.error)] ??= []).push(r.error)
     const [top] = Object.entries(errors).sort((a, b) => b[1].length - a[1].length)
@@ -199,7 +212,7 @@ function findings(did) {
       li.querySelector('u').style.width = `${ok * 5}%`; return li
     }).reverse()) // top to bottom as in the map
   }
-  const test = run.trouble === 'stress' ? 'the stress test' : run.set ? 'new rooms' : run.check ? 'calm rooms' : 'the standard 100'
+  const test = run.trouble === 'stress' ? 'the stress test' : run.set ? 'new rooms' : run.check ? 'calm rooms' : run.tape ? 'the standard 100, recorded' : 'the standard 100'
   if (!run.kept) { run.kept = true; past.push({ name: run.check ? 'Plain program' : run.by || 'Your code', test, set: run.set, trouble: run.trouble, did, said: rooms.filter(r => r.said).length, oks: rooms.map(r => r.ok) }) }
   const me = past.at(-1), other = past.slice(0, -1).findLast(p => p.set === me.set && p.trouble === me.trouble), [lo, hi] = interval(did), say = []
   if (run.trouble !== 'stress') say.push(`${did} of 100 means that in all the rooms there could be, this program would most likely pass between ${lo}% and ${hi}%.`)
@@ -373,6 +386,7 @@ $('source').oninput = () => {
   texts.own = $('source').value; store.set('own', texts.own)
 }
 $('run').onclick = go
+$('live').onclick = () => { show('first-try'); $('rooms').value = '0'; go() }
 $('copy-prompt').onclick = () => copy(PROMPT, 'Prompt copied. Paste it into any AI')
 $('go-paste').onclick = () => { show('own'); $('work').scrollIntoView(); $('source').focus({ preventScroll: true }); $('source').select() }
 $('copy-failures').onclick = () => { fedBack = run; copy(failureNote(rooms, run.trouble), 'Failures copied. Paste them into the same chat') }
@@ -381,7 +395,7 @@ $('why').onclick = () => {
   if (stage && !calmEyes) return startReel()
   $('results').scrollIntoView(); const [c] = tally(rooms)[0]; choose(rooms.findIndex(r => r.cause?.cause === c))
 }
-$('skip').onclick = () => { if (run?.back === 100) toEnd(); else clock += 4000 }
+$('skip').onclick = () => { if (run?.back === 100) toEnd(); else if (run?.tape) run.skip = true; else clock += 4000 }
 $('stop').onclick = () => broken({ message: 'You stopped this run.' })
 $('back').onclick = () => { endReel(); choose(null) }
 $('check').onclick = () => { const source = texts['known-good']; picture.shot = null; start({ source, trouble: false, check: true }); $('hero').scrollIntoView() }
@@ -396,7 +410,9 @@ $('close').onclick = () => $('sheet').close()
 const example = name => fetch(file(`examples/${name}.js`)).then(r => { if (!r.ok) throw new Error(`examples/${name}.js did not load`); return r.text() })
 // All downloads start at once. The picture comes first, then the physics, which is ten times larger.
 const art = Promise.all([import('./stage.js'), packed(phone ? 'look-light.json' : 'look-fine.json'), packed('idle.json')])
-const supplies = art.catch(() => {}).then(supply); supplies.catch(() => {})
+const opens = !texts.own.trim() && !calmEyes && !navigator.connection?.saveData // whether a run plays by itself
+const opening = opens ? tape(1) : null; opening?.catch(() => {}) // an old browser can't unpack it, and waits for the physics
+const supplies = Promise.allSettled([art, opening]).then(supply); supplies.catch(() => {})
 await Promise.all(['first-try', 'second-try', 'careful', 'known-good'].map(async n => { texts[n] = await example(n) }))
 show(texts.own.trim() ? 'own' : 'first-try')
 paintMap()
@@ -410,8 +426,15 @@ try {
 } catch (e) { console.warn('No 3D here:', e); $('scene').hidden = true; $('no3d').hidden = false }
 import('./study.js').then(m => m.show($('study'))).catch(() => {}) // the page works without it
 requestAnimationFrame(tick)
+if (opening) playTape(opening).catch(() => {})
+$('run').disabled = $('check').disabled = false
 try {
   await hire(supplies)
-  $('run').disabled = $('check').disabled = false; status('Ready')
-  if (!texts.own.trim() && !calmEyes && !navigator.connection?.saveData && !run) start({ source: clean(texts['first-try']), by: EXAMPLES['first-try'].by })
-} catch (e) { status('The physics could not start in this browser'); problem(`The robots can’t run here: ${e.message}. A current Chrome, Edge, Firefox or Safari should work.`) }
+  if (run?.tape) score()
+  if (!run) status('Ready')
+  if (!run && opens) start({ source: clean(texts['first-try']), by: EXAMPLES['first-try'].by })
+} catch (e) {
+  noPhysics = true; if (run?.tape) score(); else { run = null; $('stop').hidden = $('skip').hidden = true; status('The physics could not start in this browser') }
+  $('run').disabled = $('check').disabled = $('live').disabled = true
+  problem(`The robots can’t run here: ${e.message}. A current Chrome, Edge, Firefox or Safari should work.`)
+}

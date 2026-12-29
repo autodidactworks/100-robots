@@ -23,6 +23,7 @@
 <link rel="modulepreload" href="stage.js">
 <link rel="modulepreload" href="three.module.js">
 <link rel="modulepreload" href="three.core.js">
+<link rel="modulepreload" href="tape.js">
 <link rel="preload" href="idle.json" as="fetch" crossorigin>
 <link rel="preload" href="look-light.json" as="fetch" crossorigin media="(max-width: 880px), (pointer: coarse)">
 <link rel="preload" href="look-fine.json" as="fetch" crossorigin media="(min-width: 880.02px) and (pointer: fine)">
@@ -48,7 +49,7 @@
     </dl>
     <p id="no3d" class="soft" hidden>This browser has 3D switched off. The scores and the map of rooms still work.</p>
     <p id="status">Getting the robots ready</p>
-    <div class="row"><button id="why" class="small" hidden>See what went wrong</button><button id="replay" class="small" hidden>Watch again</button><button id="stop" class="small" hidden>Stop</button><button id="skip" class="small" hidden>Skip to the end</button><button id="back" class="small" hidden>Back to all 100</button></div>
+    <div class="row"><button id="why" class="small" hidden>See what went wrong</button><button id="live" class="small" hidden>Run it live</button><button id="replay" class="small" hidden>Watch again</button><button id="stop" class="small" hidden>Stop</button><button id="skip" class="small" hidden>Skip to the end</button><button id="back" class="small" hidden>Back to all 100</button></div>
   </div>
 </header>
 
@@ -112,7 +113,7 @@
     <div class="notes">
       <div><h3>The arm is moved, not placed</h3><p>For every <code>moveTo</code>, a solver (damped least squares) works out seven joint angles 50 times a second on a scratch copy of the arm. The real one follows with motors of limited strength, so it can lag, push things and get stuck.</p></div>
       <div><h3>Causes come from the physics</h3><p>The diagnosis reads the recording 25 times a second, the commands the program sent, and the moments when the page made trouble. When did the fingers let go, how far was the cup, what tipped first? It never trusts the program’s own claim of success.</p></div>
-      <div><h3>Same rooms for everyone</h3><p>A room is a number that decides where things stand and what goes wrong. The standard 100 never change, so two programs can be compared room by room. Try 100 new ones to see whether a good score holds.</p></div>
+      <div><h3>Same rooms for everyone</h3><p>A room is a number that decides where things stand and what goes wrong. The standard 100 never change, so two programs can be compared room by room. Try 100 new ones to see whether a good score holds. The page opens with a recording of such a run, made with this same physics. Run it live and every room ends the same way.</p></div>
       <div><h3>A score has a margin</h3><p>100 rooms are a sample, and an AI that has seen the failures has also seen those rooms. 100 new ones give the fair number. The range under the map is a 95% Wilson interval. The comparison with your last run is McNemar’s exact test, which only counts rooms where the two programs differ.</p></div>
     </div>
   </section>

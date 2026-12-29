@@ -4,6 +4,6 @@
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 8000 --directory docs",
-    "test": "node tests/diagnosis.mjs && node tests/scores.mjs"
+    "test": "node tests/diagnosis.mjs && node tests/scores.mjs && node tests/recording.mjs"
   }
 }
