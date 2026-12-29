@@ -80,13 +80,14 @@ function sandbox(runner, ports) {
   })
 }
 
-async function hire() {
+const supply = () => Promise.all([
+  bytes('mujoco.wasm', n => { if (!crew.length) status(`Loading the physics, ${(n / 1e6).toFixed(1)} MB`) }).then(b => WebAssembly.compile(b)),
+  packed('parts.json'), fetch(file('runner.js')).then(r => r.text()),
+])
+async function hire(supplies) {
   const cores = navigator.hardwareConcurrency || 4
   const count = Math.max(2, Math.min(phone ? 4 : 8, cores > 4 ? cores - 1 : cores))
-  const [wasm, parts, runner] = await Promise.all([
-    bytes('mujoco.wasm', n => { if (!crew.length) status(`Loading the physics, ${(n / 1e6).toFixed(1)} MB`) }).then(b => WebAssembly.compile(b)),
-    packed('parts.json'), fetch(file('runner.js')).then(r => r.text()),
-  ])
+  const [wasm, parts, runner] = await supplies
   status('Building the robots')
   const channels = Array.from({ length: count }, () => new MessageChannel())
   await sandbox(runner, channels.map(c => c.port2))
@@ -389,11 +390,14 @@ $('close').onclick = () => $('sheet').close()
 // ---------- start
 
 const example = name => fetch(file(`examples/${name}.js`)).then(r => { if (!r.ok) throw new Error(`examples/${name}.js did not load`); return r.text() })
+// All downloads start at once. The picture comes first, then the physics, which is ten times larger.
+const art = Promise.all([import('./stage.js'), packed(phone ? 'look-light.json' : 'look-fine.json'), packed('idle.json')])
+const supplies = art.catch(() => {}).then(supply); supplies.catch(() => {})
 await Promise.all(['first-try', 'second-try', 'careful', 'known-good'].map(async n => { texts[n] = await example(n) }))
 show(texts.own.trim() ? 'own' : 'first-try')
 paintMap()
 try {
-  const [{ Stage }, look, idle] = await Promise.all([import('./stage.js'), packed(phone ? 'look-light.json' : 'look-fine.json'), packed('idle.json')])
+  const [{ Stage }, look, idle] = await art
   stage = new Stage($('scene'), look, new Int16Array(idle), phone)
   stage.onpick = i => { if (over(i)) { endReel(); choose(i); toast(`Room ${i + 1}. Its steps are further down, under The rooms`) } }
   measure(); stage.look('near', true)
@@ -403,7 +407,7 @@ try {
 import('./study.js').then(m => m.show($('study'))).catch(() => {}) // the page works without it
 requestAnimationFrame(tick)
 try {
-  await hire()
+  await hire(supplies)
   $('run').disabled = $('check').disabled = false; status('Ready')
   if (!texts.own.trim() && !calmEyes && !navigator.connection?.saveData && !run) start({ source: clean(texts['first-try']), by: EXAMPLES['first-try'].by })
 } catch (e) { status('The physics could not start in this browser'); problem(`The robots can’t run here: ${e.message}. A current Chrome, Edge, Firefox or Safari should work.`) }
