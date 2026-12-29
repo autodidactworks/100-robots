@@ -92,27 +92,31 @@ async function hire(supplies) {
   const channels = Array.from({ length: count }, () => new MessageChannel())
   await sandbox(runner, channels.map(c => c.port2))
   await new Promise((yes, no) => {
+    // One worker first. The browser compiles the physics as it is used, and on a first visit seven workers
+    // doing that at once took 12 seconds on a laptop. One alone takes 1.5, and the others then start from its work.
     let dead = 0
-    channels.forEach(({ port1 }) => {
+    const waiting = channels.map(c => c.port1), rest = () => { for (const p of waiting.splice(0)) add(p) }
+    const add = port1 => {
       const w = new Worker(file('physics.js'), { type: 'module' }), me = { w, busy: false, room: null, since: 0 }
-      const lost = text => { me.gone = true; if (crew.includes(me)) return dismiss(me); if (++dead === count) no(new Error(text)) }
+      const lost = text => { me.gone = true; rest(); if (crew.includes(me)) return dismiss(me); if (++dead === count) no(new Error(text)) }
       w.onerror = e => { e.preventDefault(); lost(e.message || 'the physics worker did not start') }
       w.onmessage = ({ data }) => {
-        if (data.type === 'loaded') { crew.push(me); yes(); return feed() } // start with the first arm that is ready
+        if (data.type === 'loaded') { crew.push(me); yes(); feed(); return rest() } // start with the first arm that is ready
         if (data.type === 'dead') return lost(data.message)
         me.busy = false; if (me.gone) return
         if (run && data.run === run.id) data.type === 'room' ? arrive(data) : broken(data)
         feed()
       }
       w.postMessage({ type: 'load', wasm, parts, host: port1 }, [port1])
-    })
+    }
+    add(waiting.shift())
   })
 }
 
 // ---------- running
 
 function start({ source, by, set = 0, trouble = true, check = false }) {
-  problem(); endReel(); choose(null)
+  problem(); endReel(); choose(null); performance.mark('run')
   run = { id: ++runs, source, by, set, trouble, check, queue: Array.from({ length: 100 }, (_, i) => i), back: 0, frozen: 0, begun: performance.now(), took: 0 }
   rooms = Array(100).fill(null); starts.fill(0); clock = 0; rate = 50
   tidy(); $('stop').hidden = false
@@ -400,7 +404,7 @@ try {
   const [{ Stage }, look, idle] = await art
   stage = new Stage($('scene'), look, new Int16Array(idle), phone)
   stage.onpick = i => { if (over(i)) { endReel(); choose(i); toast(`Room ${i + 1}. Its steps are further down, under The rooms`) } }
-  measure(); stage.look('near', true)
+  measure(); stage.look('near', true); performance.mark('picture')
   const watch = new ResizeObserver(() => { resized = true }); watch.observe($('hero')); watch.observe($('score'))
   new IntersectionObserver(e => { seen = e.at(-1).isIntersecting }).observe($('hero'))
 } catch (e) { console.warn('No 3D here:', e); $('scene').hidden = true; $('no3d').hidden = false }
