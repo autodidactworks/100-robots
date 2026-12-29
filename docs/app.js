@@ -319,7 +319,7 @@ async function picture() {
   const by = $('who').value.trim(), said = rooms.filter(r => r.said).length, did = rooms.filter(r => r.ok).length
   const text = (t, px, y, color, font = '"Inter Display"', weight = 600) => { x.font = `${weight} ${px}px ${font}, sans-serif`; x.letterSpacing = weight === 600 ? `${-px * 0.03}px` : '0px'; x.fillStyle = color; x.fillText(t, 72, y) }
   text('100 robots,', 60, 128, '#f4f4f2'); text('one program', 60, 194, '#f4f4f2')
-  text('Put the block on the cup.', 26, 846, '#a6a8b0', 'Inter', 400); text(`Things go wrong on the way.${/\.github\.io$/.test(location.hostname) ? ' ' + location.host + location.pathname.replace(/\/$/, '') : ''}`, 26, 880, '#a6a8b0', 'Inter', 400)
+  text('Put the block on the cup.', 26, 812, '#a6a8b0', 'Inter', 400); text(`Things go wrong on the way.${/\.github\.io$/.test(location.hostname) ? ' ' + location.host + location.pathname.replace(/\/$/, '') : ''}`, 26, 846, '#a6a8b0', 'Inter', 400)
   if (by) { let t = by; x.font = '400 30px Inter, sans-serif'; while (x.measureText(t).width > 520 && t.length > 4) t = t.slice(0, -2).trimEnd() + '…'; text(t, 30, 250, '#a6a8b0', 'Inter', 400) }
   text(String(said), 180, 480, '#f4f4f2'); text('say it’s done', 34, 526, '#a6a8b0', 'Inter', 400)
   text(String(did), 180, 706, '#2dff8a'); text(run.trouble === 'stress' ? 'did it, in the stress test' : run.set ? 'did it, in 100 new rooms' : 'did it', 34, 752, '#a6a8b0', 'Inter', 400)
