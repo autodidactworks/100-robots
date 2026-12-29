@@ -1,8 +1,8 @@
 # 100 robots run your AI's code
 
-**[Open the page](https://lohityarra1.github.io/100-robots/)**
+**[Open the page](https://autodidactworks.github.io/100-robots/)**
 
-[![100 robot arms at their tables. 100 say the job is done, 29 did it.](docs/share.png)](https://lohityarra1.github.io/100-robots/)
+[![100 robot arms at their tables. 100 say the job is done, 29 did it.](docs/share.png)](https://autodidactworks.github.io/100-robots/)
 
 Ask any AI to program a robot arm, paste what it writes, and 100 simulated arms try it, each in a different room. In most rooms something goes wrong on the way: the cup gets moved, or the block slips. The page counts how many programs *say* the job is done against how many *did* it, and shows why the others failed.
 
