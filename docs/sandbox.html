@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- The pasted program runs under this policy: no network, no files, no storage, no page. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:">
+<title>Program sandbox</title>
+</head>
+<body>
+<script>
+// Starts one throwaway worker per room and hands it a line to the physics worker that asked for it.
+addEventListener('message', function open(first) {
+  if (first.source !== parent || !first.data?.runner || !first.data.ports) return
+  removeEventListener('message', open)
+  for (const host of first.data.ports) {
+    let worker, runner = first.data.runner, offset = runner.split('\n').length - 1
+    host.onmessage = ({ data }) => {
+      worker?.terminate(); worker = null
+      if (data.stop) return
+      const text = runner.replace('__OFFSET__', offset) + data.source + '\n;__go(typeof program === "undefined" ? undefined : program)'
+      const url = URL.createObjectURL(new Blob([text], { type: 'text/javascript' }))
+      const mine = worker = new Worker(url)
+      worker.onmessage = () => { mine.onmessage = null; URL.revokeObjectURL(url); host.postMessage({ id: data.id, ready: true }) }
+      worker.onerror = e => { e.preventDefault(); host.postMessage({ id: data.id, error: (e.message || 'the program could not start').replace(/^Uncaught /, ''), line: e.lineno - offset }) }
+      worker.postMessage(data.port, [data.port])
+    }
+  }
+})
+parent.postMessage('sandbox ready', '*')
+</script>
+</body>
+</html>
